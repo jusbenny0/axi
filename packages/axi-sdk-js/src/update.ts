@@ -361,6 +361,27 @@ function isKnownVersionManagerNpmGlobal(
   );
 }
 
+/**
+ * nvm-for-windows keeps each version's npm globals at
+ * `<NVM_HOME>/v<version>/node_modules` (no `lib` segment) and links the active
+ * version at `<NVM_SYMLINK>/node_modules`.
+ */
+function isNvmWindowsNpmGlobal(path: string, env: NodeJS.ProcessEnv): boolean {
+  const nvmHome = normalizePathRoot(env.NVM_HOME);
+  if (nvmHome && isPathInsideRoot(path, nvmHome)) {
+    const relative = path.slice(nvmHome.length + 1);
+    if (/^v\d+\.\d+\.\d+[^/]*\/node_modules\//.test(relative)) {
+      return true;
+    }
+  }
+
+  const nvmSymlink = normalizePathRoot(env.NVM_SYMLINK);
+  return (
+    nvmSymlink !== undefined &&
+    isPathInsideRoot(path, `${nvmSymlink}/node_modules`)
+  );
+}
+
 function versionManagerNodeRoots(env: NodeJS.ProcessEnv): string[] {
   const roots: string[] = [];
   const home = normalizePathRoot(env.HOME ?? env.USERPROFILE);
@@ -903,25 +924,4 @@ export async function runUpdate(
     update: `${packageName} upgraded ${current} -> ${latest}`,
     command: plan.command,
   };
-}
-
-/**
- * nvm-for-windows keeps each version's npm globals at
- * `<NVM_HOME>/v<version>/node_modules` (no `lib` segment) and links the active
- * version at `<NVM_SYMLINK>/node_modules`.
- */
-function isNvmWindowsNpmGlobal(path: string, env: NodeJS.ProcessEnv): boolean {
-  const nvmHome = normalizePathRoot(env.NVM_HOME);
-  if (nvmHome && isPathInsideRoot(path, nvmHome)) {
-    const relative = path.slice(nvmHome.length + 1);
-    if (/^v\d+\.\d+\.\d+[^/]*\/node_modules\//.test(relative)) {
-      return true;
-    }
-  }
-
-  const nvmSymlink = normalizePathRoot(env.NVM_SYMLINK);
-  return (
-    nvmSymlink !== undefined &&
-    isPathInsideRoot(path, `${nvmSymlink}/node_modules`)
-  );
 }

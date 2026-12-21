@@ -910,3 +910,47 @@ describe("default install runner", () => {
     }
   });
 });
+
+describe("detectInstallMethod under nvm-for-windows", () => {
+  const env = {
+    NVM_HOME: "C:\\Users\\me\\AppData\\Local\\nvm",
+    NVM_SYMLINK: "C:\\nvm4w\\nodejs",
+    APPDATA: "C:\\Users\\me\\AppData\\Roaming",
+  };
+  const bin = "node_modules/@s/t/dist/bin.js";
+
+  it.each([
+    `C:/Users/me/AppData/Local/nvm/v24.15.0/${bin}`,
+    `C:/nvm4w/nodejs/${bin}`,
+    `C:/Users/me/AppData/Roaming/npm/${bin}`,
+    `C:\\Users\\me\\AppData\\Local\\nvm\\v24.15.0\\${bin.replaceAll("/", "\\")}`,
+  ])("detects npm global at %s", (entry) => {
+    expect(detectInstallMethod({ entry, env })).toEqual({
+      kind: "npm-global",
+    });
+  });
+
+  it.each([
+    `C:/Users/me/AppData/Local/nvm/projects/app/${bin}`,
+    "C:/Users/me/AppData/Local/nvm/v24.15.0/lib/foo/dist/bin.js",
+    `C:/Users/me/AppData/Local/nvm-other/v24.15.0/${bin}`,
+    `C:/nvm4w/nodejs-old/${bin}`,
+    `C:/nvm4w/nodejs/foo/${bin}`,
+  ])("does not treat %s as npm global", (entry) => {
+    expect(detectInstallMethod({ entry, env })).toEqual({ kind: "unknown" });
+  });
+
+  it("does not detect nvm-for-windows paths without NVM_HOME or NVM_SYMLINK", () => {
+    for (const entry of [
+      `C:/Users/me/AppData/Local/nvm/v24.15.0/${bin}`,
+      `C:/nvm4w/nodejs/${bin}`,
+    ]) {
+      expect(
+        detectInstallMethod({
+          entry,
+          env: { APPDATA: env.APPDATA },
+        }),
+      ).toEqual({ kind: "unknown" });
+    }
+  });
+});
